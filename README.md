@@ -211,3 +211,6 @@ This repository contains analyzer code and lexical resources associated with the
 [Back to top](#kannada-morphological-analyzer--performance-optimization)
 
 </div>
+
+### Black-and-white figures
+`python3 scripts/make_figures_bw.py` regenerates the print-safe versions of Figs. 2 and 3 used in the conference paper (`figures/*_bw.png|pdf`) from the same CSV files.
