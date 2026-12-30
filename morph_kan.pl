@@ -13,6 +13,9 @@ binmode(STDERR, ':utf8');
 
 # Read the associated files from their respective DBM hashes
 
+# Load the lexical dictionary, finite-state transitions,
+# and allomorph mappings once before processing input.
+# Resource files are resolved relative to the working directory.
 readrootDict();
 #readNEdict();
 readFsa();
@@ -20,6 +23,8 @@ readFsa();
 readAlloMorphMappingInfo();
 
 
+# Read one input line at a time. Preserve the original input,
+# convert Kannada Unicode to WX notation, and emit its analysis.
 while(<>) {
 	chomp;
 	$orig_input = $_;
@@ -124,6 +129,8 @@ sub kannada_to_wx {
 }
 
 
+# Classify the input token and handle special cases such as
+# punctuation, symbols and numerals before morphological analysis.
 sub morphML { 
 	$token = $_[0];
 	print "$token\n";
@@ -132,7 +139,6 @@ sub morphML {
  	@tokens = ($token);
  	$noOfTokens = @tokens;
  	foreach $token(@tokens) {
-		#print STDERR "~~~~~~~~~ $token ~~~~~~~~~~~~~~~\n";
 		@perfect=();
 		$moditoken ="";
     		%finalout=();
@@ -184,7 +190,6 @@ sub morphML {
 	}
 	$token =~ s/\.$// if($token =~ /^rU/ and $token =~ /\.$/);
 	$token =~ s/// if($token =~ //); #to remove junk char in degree celsius input # 23⁰
-	#print STDERR "$token\n";
 
     	if($token =~ /^[0-9]+([.,-]?([0-9]+)?)*$/) { # check for number
 			my $featureStr = {};
@@ -707,13 +712,11 @@ sub morphML {
 	    print "$token(UNK)\n";
 	    next;
 	}
-#print STDERR "$token\n";
 	$token =~ s/[,?:#`'‘’“”";\-\–()@!<>\&\$\]\[~%\^\*]+//g; #removal of special characters like punctuation
 	$token =~ s/\.+$//g if($token !~ /^[\w+.][\w+.][\w+]/); #remove only ending fullstops.
 	$token =~ s/\.+$//g if($token =~ /^[\w+.]/); #remove only ending fullstops.
 	$token =~ s/^\.+//g; #remove only beginning fullstops.
     	$modiToken  = $token;
-#print STDERR "$modiToken = $token\n";
 
     	#$modiToken  =~ s/[.]//g;
     	#$modiToken =~ s/[kcwp]$//g;
@@ -728,17 +731,11 @@ sub morphML {
 
 		morph($modiToken);
 
-		#print STDERR join "~~", @perfect,"\n";
-		#print join "~~", @perfect,"\n";
 
 		if (@perfect) {
-		# print STDERR "\n===== PERFECT ARRAY =====\n";
 		for(my $i=0;$i<@perfect;$i++){
-		    # print STDERR "$i : $perfect[$i]\n";
 		}
-		# print STDERR "\n===== PERFECT ARRAY =====\n";
 		for(my $i=0;$i<@perfect;$i++){
-		    # print STDERR "$i : $perfect[$i]\n";
 		}
 			finaloutput();
 
@@ -768,13 +765,8 @@ sub morphML {
 
 $endtime=(times)[0];
 
-#print STDERR "456qazQAZqaz\n";
 #&printstory_file($outputFile);
 
-#print qq/Process started at $inittime\n/;
-#print qq/Process ended at $endtime\n/;
-#print ("Total number of words input : $total\n");
-#print ("Number of words for which output is produced: $correct\n");
 
 }
 1;
@@ -783,6 +775,8 @@ $endtime=(times)[0];
 
 #--------------------------------
 
+# Normalize the input word and initialize the morphological
+# analysis at finite-state automaton state zero.
 sub morph {
 	my $state8 = 0;
 	my $inpWord8;
@@ -807,32 +801,27 @@ sub morph {
 		#$inpWord8 =~ s/^\‘//;
 		#$inpWord8 =~ s/\’$//;
 	
-	#print STDERR "$inpWord8 :: "; #------------Input Reads-------------------#	
 		$input8 = $inpWord8;
 		$splitMorpheme8 = "";
 		$tagOut8 = "";
 
 		#$starttime = (times)[0]; #to measure running time for each word
-		#print "$starttime\n";
 		morphanalysis($state8, $input8, $splitMorpheme8, $tagOut8);
-		#print time(),"\n";
 		#$endtime = (times)[0];
-		#print "$endtime\n";
 		#$timetaken = $endtime - $starttime; #to measure running time for each word
-		#print (times)[0],"\n";
-		#print "$inpWord time_taken=> $timetaken\n";	
 }
 
 
+# Recursively analyze candidate roots and suffix sequences.
+# The current FSA state and accumulated morphemes and tags
+# are passed to each recursive call.
 sub morphanalysis{
 
     my ($mystate8, $word8, $newMorphOut8, $newTagOutput8) = @_;
 
     if(exists $rootDictHash8{$word8}){
-        # print STDERR "ROOT FOUND: $word8 => $rootDictHash8{$word8}\n";
     }
 
-    #print STDERR "Inputs are $mystate8, $word8, $newMorphOut8, $newTagOutput8\n";
 
     #to check rootdictionary
     #my $morphOut  = $newMorphOut;
@@ -842,7 +831,6 @@ sub morphanalysis{
         @nextStates8, $nextState8, $inpWord18, $modiWord8,
         $sandhiKey8, $sandhiCorr8, $remainW8);
 	
-	#print STDERR "Inputs are $mystate8, $word8, $newMorphOut8, $newTagOutput8\n";
 
 	#to check rootdictionary
 	#my $morphOut  = $newMorphOut;
@@ -857,7 +845,6 @@ sub morphanalysis{
 			}else{
 				$inpWord18 = $word8.$elem8 if($rootDictHash8{$word8} !~ /ADV|WQ|PSP|PN/);
 			}
-		#	print STDERR "$inpWord18\n";
 			$splitMorpheme8 = "";
 			my $tagOutAdj8 = "ADJ";
 			
@@ -873,7 +860,6 @@ sub morphanalysis{
 						$morphOutputAdj8 = "$newMorphOut8+$morphOutputAdj8";
 					}
 		#newlyadded	
-			#print STDERR "morphOut: $morphOutputAdj8 -- tagOut: $tagOutputAdj8\n" if(exists $rootDictHash8{$inpWord18});
 					if(exists $rootDictHash8{$inpWord18}) {
 						push(@perfect,$morphOutputAdj8, $tagOutputAdj8);
 					}
@@ -898,7 +884,6 @@ sub morphanalysis{
 
 	if($word8 =~ m/a[kctwp]$/ and $mystate8 eq "0" and !exists $rootDictHash8{$word8}){
 			$word8 =~ s/a[kctpw]$/a/;
-			#print STDERR "I came here in adj ktcpw #### $word8\n";
 			foreach $elem8 (@adjArr8){
 	                       if($elem8 =~ /^A$/) {
         	                        $inpWord18 = $word8;
@@ -922,7 +907,6 @@ sub morphanalysis{
 						$tagOutputAdj8 = "$newTagOutput8+$tagOutputAdj8";
 						$morphOutputAdj8 = "$newMorphOut8+$morphOutputAdj8";
 					}
-#print STDERR "morphOut: $morphOutputAdj8 -- tagOut: $tagOutputAdj8\n" if(exists $rootDictHash8{$inpWord18});
 					if(exists $rootDictHash8{$inpWord18}) {
 						push(@perfect,$morphOutputAdj8, $tagOutputAdj8);
                 	        	}
@@ -935,7 +919,6 @@ sub morphanalysis{
 					$tagOutputAdj8 = "$newTagOutput8+$tagOutputAdj8";
 					$morphOutputAdj8 = "$newMorphOut8+$morphOutputAdj8";
 				}
-#print STDERR "morphOut: $morphOutputAdj8 -- tagOut: $tagOutputAdj8\n" if(exists $rootDictHash8{$inpWord18});
                         	if(exists $rootDictHash8{$inpWord18}) {
 					push(@perfect,$morphOutputAdj8, $tagOutputAdj8);
                         	}	
@@ -946,7 +929,6 @@ sub morphanalysis{
 #=cut
 
         if($word8 =~ /^((i)|(a)|(eV))(\w)\5/ and $mystate8 eq "0"){
-	#print STDERR "$word8\n";
 		$ivvDet = "ivv";
 		$avvDet = "avv";
 		$eVvvDet = "eVvv";
@@ -962,23 +944,17 @@ sub morphanalysis{
 			morphanalysis($mystate8, $inpWord18_tmp, $splitMorpheme8, $tagOutDem8);
 		}
 		$inpWord18 =~ s/^((i)|(a)|(eV))(\w)\5/\5/;
-		#print STDERR "$mystate8, $inpWord18, $splitMorpheme8, $tagOutDem8\n";
 		$inpWord18 =~ s/[kctpw]$// if($inpWord18 =~ m/[kctwp]$/ and $mystate8 eq "0" and !exists $rootDictHash8{$inpWord18}); #added by mario on 19-6 [to strip 'ktcpw' from inp word before calling morph#
 		morphanalysis($mystate8, $inpWord18, $splitMorpheme8, $tagOutDem8);
         }
 
 #--------------------
 
+# Check the remaining word against the lexical dictionary.
+# For inflected forms, validate its paradigm against the
+# finite-state transition associated with the current state.
 ## actual morph analysis starts, here we check for root word
-	#print STDERR "I am in the dict - $word8\n";
-	# print STDERR "WORD=<$word8>\n";
 	if(exists $rootDictHash8{$word8}){
-		# print STDERR "ROOT FOUND: $word8 => $rootDictHash8{$word8}, state=$mystate8\n";
-		#print STDERR "I am in the dict $word8\n";
-		# print STDERR "ROOT FOUND: $word8 => $rootDictHash8{$word8}\n";
-		# print STDERR "STATE = $mystate8\n";
-		# print STDERR "MORPH = $newMorphOut8\n";
-		# print STDERR "TAG = $newTagOutput8\n";
 		if($mystate8 eq "0"){
 			my $rootTag8 =  $rootDictHash8{$word8};
 			$m_input =$word8;
@@ -987,12 +963,10 @@ sub morphanalysis{
 				#$rootTag8 = "DEM_DET+".$rootTag8;
 				if($newMorphOut8 =~ /((i)|(a)|(eV))$/){
 					$dem = $&;
-					#print STDERR "$newMorphOut8\n";
 					$m_input = "$dem+$m_input";
 				}
 			}
 
-				#print STDERR "morphOut111: $word8 => $rootTag8\n";
 			if($rootTag8 !~ m/,/){
 				$rootTag8 = "DEM_DET+".$rootTag8 if($newTagOutput8 =~ /DEM_DET/);
 				#push(@perfect,$m_input, $rootTag8) if($rootTag8 !~ /^DEM_DET\+V\d+/);
@@ -1002,47 +976,32 @@ sub morphanalysis{
 					undef @perfect;
 					push(@perfect,$m_input, $rootTag8);
 					$selectedlCat = 1;
-					#print STDERR "$selectedlCat\n qazxsw\n";
 				}else{
 					push(@perfect,$m_input, $rootTag8) if($rootTag8 !~ /^DEM_DET\+V\d+/);
 				} #code modified by mario on 19-6
 			}else{
-				#print STDERR "morphOut112: $word8 => $rootTag8\n";
 				undef @rootTagArr8;
 				@rootTagArr8 = split(/,/, $rootTag8);
-				#print STDERR "morphOut113: @rootTagArr8 = $newTagOutput8\n";
 				foreach $newRootTag8 (@rootTagArr8){
 					$newRootTag8 = "DEM_DET+".$newRootTag8 if($newTagOutput8 =~ /DEM_DET/);
 					next if($newRootTag8 =~ /^DEM_DET\+V\d+/);
 
 					if(($newRootTag8 !~/^DEM_DET/) && ($newRootTag8 =~ /^((ADV)|(WQ)|(PN)|(PSP))/i)){
 						$selectedlCat = 1;
-						#print STDERR "$selectedlCat\n qazxsw\n";
 					}
-				#print STDERR "morphOut113: $m_input = $newRootTag8\n";
 					push(@perfect,$m_input, $newRootTag8);
 				}
 			}
 		}else{
-			#print STDERR  "$word8 -- $rootDictHash8{$word8}\n";
 			if($rootDictHash8{$word8} =~ /\,/){
 				@paradigms8 = split(/,/, $rootDictHash8{$word8});
 			}else{
 				push(@paradigms8, $rootDictHash8{$word8});
 			}
 
-			#print STDERR join "---", @paradigms8,"\n";
 			foreach $paradigm8(@paradigms8){
 				$paradigmKey8 = $mystate8."_".$paradigm8;
-				# print STDERR "PARAKEY = $paradigmKey8\n";
-				# print STDERR "FOUND PARAKEY\n";
-				#print STDERR "para_key $paradigmKey8\n";
 				if (exists $fsaHash8{$paradigmKey8}){
-				# print STDERR "PUSHED:\n";
-				# print STDERR "MORPHOUT = $morphOut8\n";
-				# print STDERR "TAGOUT   = $tagOutput8\n";
-				# print STDERR "FOUND PARAKEY\n";
-					#print STDERR "$word8, $rootDictHash{$word8}\n";
 					my $morphOut8 = $word8."+".$newMorphOut8;
 					my $tagOutput8 = $paradigm8."+".$newTagOutput8;
 					$morphOut8 =~ s/\+\s*$//;
@@ -1057,13 +1016,11 @@ sub morphanalysis{
 							$morphOut8 = "$det8+".$morphOut8;
 						}
 					}
-					#print STDERR "morphOut: $morphOut8 -- tagOut: $tagOutput8\n";
 					if($tagOutput8 =~ /DEM_DET/) {
 						push(@perfect, $morphOut8, $tagOutput8) if($tagOutput8 =~ /\+((N\d+)|(VN))/);
 					}else{
 						push(@perfect, $morphOut8, $tagOutput8);
 					}
-					#print "$morphOut -- $tagOutput\n";
 				}
 			}
 		}
@@ -1074,13 +1031,11 @@ sub morphanalysis{
 		$tmp_word8 =$word8;
 		if($tmp_word8 =~ /[kctpw]$/) {
 			$tmp_word8 =~ s/[ckptw]$//;
-			#print "morphOut: $tmp_word8 => $rootDictHash8{$tmp_word8}\n" if(exists $rootDictHash8{$tmp_word8});
 			if(exists $rootDictHash8{$tmp_word8}) {
                         	if($newTagOutput8 =~ /DEM_DET/) {
                         	        $rootTag8 = "DEM_DET+".$rootTag8;
                         	        if($newMorphOut8 =~ /((i)|(a)|(eV))$/){
                         	                $dem = $&;
-                        	                #print STDERR "$newMorphOut8\n";
                         	                $tmp_word8 = "$dem+$tmp_word8";
                         	        }
                        		 }
@@ -1109,10 +1064,13 @@ sub morphanalysis{
 	}
 	#if($mystate8 eq "0") {			#to strip ckptw from input words & process the word
 		#$word8 =~ s/[ckptw]$//;
-		#print STDERR "~~~~~~~$word8\n";
 	#}
 
 
+# Optimized suffix matching: compare the literal end of the word
+# using substr instead of constructing a regular expression.
+# Valid transitions are then explored recursively with their
+# associated sandhi corrections and morphological tags.
 ##  morph analysis here we check for possible suffixes
 	foreach $suffix8 (keys %suffixHash8) {
 		next if $suffix8 eq "";
@@ -1121,7 +1079,6 @@ sub morphanalysis{
 		$remainW8 = substr($word8, 0, length($word8) - $slen);
 			#to form fsa key for retrieving next state
 			$fsakey8 = $mystate8."_".$suffix8;
-			#print "FSA key $fsakey8--\n";
 
 			#possible next states
 			if($fsaHash8{$fsakey8} =~ /\,/){
@@ -1135,34 +1092,25 @@ sub morphanalysis{
 
 				#to form sandhi key for sandhi correction
 				$sandhiKey8 = $mystate8."_".$nextState8."_".$suffix8;
-				#print "SANDHIKEY-$sandhiKey\n";
 				if(exists $sandhiHash8{$sandhiKey8}){	
 					$sandhiCorr8 = $sandhiHash8{$sandhiKey8};
-					#print "SANDHICORR-$sandhiCorr\n";
 					
 					#sandhi replacement
 					$modiWord8 = "$remainW8$sandhiCorr8";
 				}else{
 					$modiWord8 = "$remainW8";
-					# print STDERR "STATE=$nextState8 WORD=$modiWord8 MORPH=$morphOut8 TAG=$tagOutput8\n";
 				}
 				if(exists $tagHash8{$sandhiKey8}) {	
-					#print "Modified word = $modiWord\n Next State = $nextState\n";
 					my $morphOut8 = "$suffix8+$newMorphOut8";
-					#print "MORPHOUT SUFF---$suffix---\n";
-					#print "MORPHOUT---$morphOut--\n";
 #########################################
 					if($tagHash8{$sandhiKey8} =~ /\,/) {
 						undef $possibletag8;
-						#print "~~~ $tagHash{$sandhiKey}\n";
 						foreach $possibletag8 (split(/\,/, $tagHash8{$sandhiKey8})) {
 							my $tagOutput8 = "$possibletag8+$newTagOutput8";
-							#print "NS-$nextState\tMW-$modiWord\tMOUT-$morphOut\tTAGOUT-$tagOutput\n";
 							morphanalysis($nextState8, $modiWord8, $morphOut8, $tagOutput8);
 						}
 					}else{
 						my $tagOutput8 = "$tagHash8{$sandhiKey8}+$newTagOutput8";
-						#print "NS-$nextState\tMW-$modiWord\tMOUT-$morphOut\tTAGOUT-$tagOutput\n";
 						morphanalysis($nextState8, $modiWord8, $morphOut8, $tagOutput8);
 					}
 
@@ -1176,12 +1124,13 @@ sub morphanalysis{
 
 ###############
 
+# Combine accepted morpheme and tag sequences into output forms.
+# Apply available allomorph mappings and separate alternative
+# analyses using the existing output delimiter.
 sub finaloutput()
 {
 	#orderOutput();
 	undef @finalResult;
-	#print join "\n", @perfect,"\n";
-	#print "~~~~~~~\n";
 	for($ijij = 0;$ijij < @perfect;$ijij++){
 		@mList = split(/\+/,$perfect[$ijij]);
 		@tList = split(/\+/,$perfect[$ijij+1]);
@@ -1193,17 +1142,14 @@ sub finaloutput()
 			for($i10 = 0;$i10 < @mList;$i10++) {
 				$checkAllo = "$tList[$i10]\_$mList[$i10]";
 				$morphE = $mList[$i10];
-				#print "Allo check: $checkAllo\n";
 
 				if(exists $alloMorphMappingHash8{$checkAllo}) {
 					$morphE = $alloMorphMappingHash8{$checkAllo};
-					#print "$morphE\n";
 				
 				}
 				$outL = $outL."+"."$morphE($tList[$i10])";
 			}
 			$outL =~ s/^\+//;
-			#print "~~~~~$outL\n";
 			push(@finalResult, $outL);
 		}else{
 			$outL = "$perfect[$ijij]($perfect[$ijij+1])";
@@ -1217,7 +1163,6 @@ sub finaloutput()
 	else {
 	    print "$token(UNK)";
 	}	
-	#print "~~~~~~~\n";
 	#print_result();
 }
 
@@ -1236,6 +1181,8 @@ sub isCorrect()
 }
 
 
+# Format and print the existing morphological feature structure.
+# Preserve the established output representation for downstream tools.
 sub printfs() #Print the feature Structure generated
 {
 	$refFS = shift;
@@ -1308,7 +1255,6 @@ sub printfs() #Print the feature Structure generated
 		$fsString .= ">";
 	}
 	$fsString =~ s/,h,/,mf,/;
-	#print STDERR "$fsString\n";
 
 	if(${$refFS}->{LCAT}) {
 	    print "$fsString\n";
@@ -1341,6 +1287,10 @@ $Existential{"ulYlYanYa"}=1;
 
 
 ############################### Resource Required & provided here 
+# Load dict_all.txt into the root dictionary and gender lookup.
+# Normalize line endings, skip empty or comment records,
+# and retain multiple lexical entries for the same root.
+# The optimized loader uses builtin::trim (Perl 5.36 or later).
 sub readrootDict{
     open(my $fh, '<', 'dict_all.txt') or die "what about the dictionary file!!\n";
     while (my $lined8 = <$fh>) {
@@ -1388,6 +1338,9 @@ sub readNEdict{
         close(FHN8);
 }
 
+# Load dfsa_270526.txt and construct lookup tables for state
+# transitions, suffixes, sandhi corrections and morphological tags.
+# Multiple transitions and corrections are retained as required.
 sub readFsa{
         my ($linef8, @fsaarr8,$value8, @symbol8, $key18, $key28);
 	#open(FHF8,"<","dfsa_220126.txt") or die "what about the FSA file! $!\n";
@@ -1428,7 +1381,6 @@ sub readFsa{
 #added on 24-4-13
         foreach my $v8 (sort keys %sandhiHash8){
                 if($sandhiHash8{$v8} =~ /\,/) {
-                        #print "$v\n";
                         undef %uniqSandhiCorr8;
                         foreach $Corr8 (split(/\,/,$sandhiHash8{$v8})) {
                                 $uniqSandhiCorr8{$Corr8}++;
@@ -1438,13 +1390,11 @@ sub readFsa{
                         $finalCorr8 =~ s/\,$//;
 
                         $sandhiHash8{$v8} = $finalCorr8;
-                        #print "$v -- $finalCorr\n";
                 }
         }
 
         foreach my $v8 (sort keys %fsaHash8){
                 if($fsaHash8{$v8} =~ /\,/) {
-                        #print "$v\n";
                         undef %uniqState8;
                         foreach $uniqS8 (split(/\,/,$fsaHash8{$v8})) {
                                 $uniqState8{$uniqS8}++;
@@ -1454,19 +1404,20 @@ sub readFsa{
                         $finalS8 =~ s/\,$//;
 
                         $fsaHash8{$v8} = $finalS8;
-                        #print "$v -- $finalCorr\n";
                 }
         }
 #added on 24-4-13
 	close(FHF8);
 
 	#foreach $kk (keys%fsaHash8) {
-	#	print "$kk\n";
 	#}
 }
 
 
 
+# Load alloMorphMappingFile.txt into the allomorph lookup table.
+# The supplied research resource is empty, but the mapping
+# mechanism is retained for use with populated resource files.
 sub readAlloMorphMappingInfo {
         my ($alloLine8, @allomorpheme8);
 	#open(FHAL8,"<","$morph_data_bin/alloMorphMappingFile.txt") or die "what about alloMorphMapping file!!\n";
@@ -1494,7 +1445,6 @@ sub readAlloMorphMappingInfo {
 	}
 
 	#foreach $jujuj (keys%alloMorphMappingHash8){
-	#	print "$jujuj -- $alloMorphMappingHash8{$jujuj}\n";
 	#}
 
 }
